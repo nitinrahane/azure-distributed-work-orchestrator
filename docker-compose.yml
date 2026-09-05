@@ -1,0 +1,103 @@
+name: azure-distributed-work-orchestrator
+
+x-app: &app
+  restart: unless-stopped
+  environment: &app-environment
+    ASPNETCORE_URLS: http://+:8080
+    INFRASTRUCTURE_MODE: Local
+    POSTGRES_CONNECTION: Host=postgres;Port=5432;Database=orchestrator;Username=orchestrator;Password=local-only;GSS Encryption Mode=Disable
+    REDIS_CONNECTION: redis:6379,abortConnect=false
+    KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    INGRESS_TOPIC: work-ingress
+    RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    redpanda-init: { condition: service_completed_successfully }
+
+services:
+  api:
+    <<: *app
+    build: { context: ., dockerfile: src/Orchestrator.Api/Dockerfile }
+    ports: ["8080:8080"]
+
+  ingress:
+    <<: *app
+    build: { context: ., dockerfile: src/Orchestrator.Ingress/Dockerfile }
+    ports: ["8081:8080"]
+
+  scheduler:
+    <<: *app
+    build: { context: ., dockerfile: src/Orchestrator.Scheduler/Dockerfile }
+    ports: ["8082:8080"]
+
+  worker:
+    <<: *app
+    build: { context: ., dockerfile: src/Orchestrator.Worker/Dockerfile }
+    ports: ["8083:8080"]
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: orchestrator
+      POSTGRES_USER: orchestrator
+      POSTGRES_PASSWORD: local-only
+    ports: ["15432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U orchestrator"], interval: 5s, timeout: 3s, retries: 20 }
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 5s, timeout: 5s, retries: 30 }
+
+  redpanda:
+    image: redpandadata/redpanda:v25.3.6
+    command: ["redpanda", "start", "--overprovisioned", "--smp", "1", "--memory", "512M", "--reserve-memory", "0M", "--node-id", "0", "--kafka-addr", "PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092", "--advertise-kafka-addr", "PLAINTEXT://redpanda:9092,OUTSIDE://localhost:19092"]
+    ports: ["19092:19092", "9644:9644"]
+    volumes: ["redpanda-data:/var/lib/redpanda/data"]
+    healthcheck: { test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"], interval: 5s, timeout: 5s, retries: 30 }
+
+  redpanda-init:
+    image: redpandadata/redpanda:v25.3.6
+    depends_on: { redpanda: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "-c", "rpk topic create work-ingress --brokers redpanda:9092 --if-not-exists"]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.143.0
+    command: ["--config=/etc/otel/config.yml"]
+    volumes: ["./ops/otel-collector.yml:/etc/otel/config.yml:ro"]
+    ports: ["4317:4317", "9464:9464"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    environment: { COLLECTOR_OTLP_ENABLED: "true" }
+    ports: ["16686:16686", "4318:4318"]
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment: { GF_SECURITY_ADMIN_PASSWORD: local-only, GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer }
+    volumes: ["./ops/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro"]
+    ports: ["3000:3000"]
+
+volumes:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  redpanda-data:

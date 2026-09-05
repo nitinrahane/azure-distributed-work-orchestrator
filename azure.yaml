@@ -1,0 +1,32 @@
+name: azure-distributed-work-orchestrator
+metadata:
+  template: azure-distributed-work-orchestrator@1.0.0
+hooks:
+  postprovision:
+    shell: sh ./scripts/configure-container-apps.sh
+    interactive: true
+    continueOnError: false
+infra:
+  provider: terraform
+  path: ./infra
+services:
+  api:
+    project: .
+    language: dotnet
+    host: containerapp
+    docker: { path: ./src/Orchestrator.Api/Dockerfile }
+  ingress:
+    project: .
+    language: dotnet
+    host: containerapp
+    docker: { path: ./src/Orchestrator.Ingress/Dockerfile }
+  scheduler:
+    project: .
+    language: dotnet
+    host: containerapp
+    docker: { path: ./src/Orchestrator.Scheduler/Dockerfile }
+  worker:
+    project: .
+    language: dotnet
+    host: containerapp
+    docker: { path: ./src/Orchestrator.Worker/Dockerfile }

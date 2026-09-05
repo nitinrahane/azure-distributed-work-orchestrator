@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.idea/
+.vscode/
+.DS_Store
+.env
+.azure/
+infra/.terraform/
+infra/*.tfstate*
+TestResults/
+coverage/
+work/

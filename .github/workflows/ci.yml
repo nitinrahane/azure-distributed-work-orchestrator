@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet restore AzureDistributedWorkOrchestrator.sln
+      - run: dotnet format AzureDistributedWorkOrchestrator.sln --no-restore --verify-no-changes
+      - run: dotnet build AzureDistributedWorkOrchestrator.sln -c Release --no-restore
+      - run: dotnet test AzureDistributedWorkOrchestrator.sln -c Release --no-build --collect:"XPlat Code Coverage"
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.16.1 }
+      - run: terraform -chdir=infra fmt -check -recursive
+      - run: terraform -chdir=infra init -backend=false
+      - run: terraform -chdir=infra validate
+
+  containers:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { service: [Api, Ingress, Scheduler, Worker] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Orchestrator.${{ matrix.service }}/Dockerfile
+          push: false
+          tags: orchestrator-${{ matrix.service }}:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
