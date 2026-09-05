@@ -1,5 +1,7 @@
 # Architecture
 
+This is the compact diagram set. See the [engineering architecture and design](engineering-design.md) for requirements, invariants, detailed tradeoffs, failure analysis, capacity planning, security boundaries, and the production-readiness assessment.
+
 ## System context
 
 ```mermaid
@@ -89,11 +91,10 @@ stateDiagram-v2
   Pending --> Blocked: dependency incomplete
   Pending --> Ready: dependencies complete
   Blocked --> Ready
-  Ready --> Leased
-  Leased --> Running
+  Ready --> Running: atomic claim
   Running --> Completed
   Running --> RetryScheduled: transient failure
-  RetryScheduled --> Ready: delay elapsed
+  RetryScheduled --> Running: delay elapsed + atomic claim
   Running --> DeadLettered: permanent/exhausted
   Pending --> Cancelled
   Ready --> Cancelled
@@ -110,4 +111,4 @@ Backpressure is applied in layers: API request limits, Event Hubs retention, bou
 
 ## Consistency boundaries
 
-PostgreSQL is authoritative for job/task state. Redis state is reconstructable coordination data. Brokers deliver at least once; consumers therefore assume duplicates. The current reference includes inbox/outbox schema and deterministic identities. A production extension would run an outbox relay and checkpoint Event Hubs with Blob Storage so database commits and message publication are independently recoverable.
+PostgreSQL is authoritative for job/task state. Redis state is reconstructable coordination data. Brokers deliver at least once; consumers therefore assume duplicates. The runnable reference uses deterministic identities, uniqueness constraints, and an atomic execution claim. Inbox/outbox schema is included as the next transaction boundary; a production extension must activate its relay and checkpoint Event Hubs with Blob Storage so database commits and message publication are independently recoverable.

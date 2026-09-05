@@ -57,7 +57,7 @@ Azure is the production target. Local development uses protocol-appropriate open
 - **Bounded recursion:** child tasks carry depth and dependency metadata; maximum depth and fan-out are enforced at the task factory.
 - **Failure isolation:** transient responses use exponential backoff with jitter; non-retryable or exhausted work is dead-lettered for controlled replay.
 
-The detailed diagrams live in [docs/architecture/architecture.md](docs/architecture/architecture.md), and the reasoning is captured in [architecture decision records](docs/adr/).
+The formal [engineering architecture and design](docs/architecture/engineering-design.md) covers requirements, invariants, component boundaries, processing sequences, state and data models, scaling, security, capacity, failure analysis, and production-readiness gaps. A shorter [diagram overview](docs/architecture/architecture.md) and the [architecture decision records](docs/adr/) support focused review.
 
 ## Run it locally
 
@@ -149,6 +149,7 @@ azd up
 ## Further reading
 
 - [Architecture and sequence diagrams](docs/architecture/architecture.md)
+- [Engineering architecture and design](docs/architecture/engineering-design.md)
 - [ADRs](docs/adr/)
 - [Threat model](docs/threat-model.md)
 - [Operations runbook](docs/runbooks/operations.md)
