@@ -12,8 +12,8 @@ jobs:
   dotnet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 10.0.x }
       - run: dotnet restore AzureDistributedWorkOrchestrator.sln
       - run: dotnet format AzureDistributedWorkOrchestrator.sln --no-restore --verify-no-changes
@@ -23,8 +23,8 @@ jobs:
   terraform:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_version: 1.16.1 }
       - run: terraform -chdir=infra fmt -check -recursive
       - run: terraform -chdir=infra init -backend=false
@@ -33,21 +33,30 @@ jobs:
   containers:
     runs-on: ubuntu-latest
     strategy:
-      matrix: { service: [Api, Ingress, Scheduler, Worker] }
+      matrix:
+        include:
+          - service: Api
+            image: api
+          - service: Ingress
+            image: ingress
+          - service: Scheduler
+            image: scheduler
+          - service: Worker
+            image: worker
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: src/Orchestrator.${{ matrix.service }}/Dockerfile
           push: false
-          tags: orchestrator-${{ matrix.service }}:ci
+          tags: orchestrator-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   compose-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker compose config --quiet
