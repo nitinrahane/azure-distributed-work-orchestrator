@@ -1,5 +1,8 @@
 # Azure Distributed Work Orchestrator
 
+Case study: https://nitinrahane.com/projects/azure-distributed-work-orchestrator
+
+
 [![CI](https://github.com/nitinrahane/azure-distributed-work-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/nitinrahane/azure-distributed-work-orchestrator/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![Terraform](https://img.shields.io/badge/Terraform-1.16-844FBA)](https://www.terraform.io/)
